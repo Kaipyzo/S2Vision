@@ -17,21 +17,47 @@ object Vision {
         val area: Float get() = (r - l) * (b - t)
     }
 
+    // Широкие пороги по умолчанию: ловят красный, оранжевый, розовый
+    private const val DEFAULT_H_MIN = 0
+    private const val DEFAULT_H_MAX = 180
+    private const val DEFAULT_S_MIN = 50
+    private const val DEFAULT_V_MIN = 40
+
     private val rgba = Mat()
     private val hsv = Mat()
     private val mask = Mat()
     private val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0))
 
     @Synchronized
-    fun detect(bmp: Bitmap, minArea: Double, hMin: Int, hMax: Int, sMin: Int, vMin: Int): List<Box> {
+    fun detect(
+        bmp: Bitmap,
+        minArea: Double = 800.0,
+        hMin: Int = DEFAULT_H_MIN,
+        hMax: Int = DEFAULT_H_MAX,
+        sMin: Int = DEFAULT_S_MIN,
+        vMin: Int = DEFAULT_V_MIN
+    ): List<Box> {
         Utils.bitmapToMat(bmp, rgba)
         Imgproc.cvtColor(rgba, hsv, Imgproc.COLOR_RGB2HSV)
+
+        val mask1 = Mat()
+        val mask2 = Mat()
         Core.inRange(
             hsv,
             Scalar(hMin.toDouble(), sMin.toDouble(), vMin.toDouble()),
-            Scalar(hMax.toDouble(), 255.0, 255.0),
-            mask
+            Scalar(15.0, 255.0, 255.0),
+            mask1
         )
+        Core.inRange(
+            hsv,
+            Scalar(165.0, sMin.toDouble(), vMin.toDouble()),
+            Scalar(180.0, 255.0, 255.0),
+            mask2
+        )
+        Core.add(mask1, mask2, mask)
+        mask1.release()
+        mask2.release()
+
         Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_CLOSE, kernel)
         Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, kernel)
 
